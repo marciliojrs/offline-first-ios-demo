@@ -1,6 +1,6 @@
 # Offline-first work orders: runnable iOS demo
 
-This repository accompanies **[Offline-First Is a Data Problem, Not a Cache Problem](https://dev.to/marciliojrs/offline-first-is-a-data-problem-not-a-cache-problem-5384-temp-slug-4732527)**, an unpublished DEV draft. The article explains the design decisions; this project lets you run a small SwiftUI example of local writes, a durable outbox, ordered retries, and conflict handling.
+This repository accompanies **[Offline-First Is a Data Problem, Not a Cache Problem](https://dev.to/marciliojrs/offline-first-is-a-data-problem-not-a-cache-problem-4m7f)**. The article explains the design decisions; this project lets you run a small SwiftUI example of local writes, a durable outbox, ordered retries, and conflict handling.
 
 ## Run it
 
@@ -26,7 +26,7 @@ The connection selector drives an in-app mock transport. Its simulated server st
 
 ## Library usage
 
-The app uses the `OfflineFirstExample` Swift package target. Its core API can also be adapted to an existing app:
+The Xcode app compiles the same core sources exposed by the `OfflineFirstExample` Swift package. Its core API can also be adapted to an existing app:
 
 ```swift
 let store = try OfflineStore(
@@ -49,4 +49,36 @@ This is a learning sample, not a production sync framework. The mock transport i
 
 ## Tests
 
-Run `swift test` with an Xcode toolchain selected. The tests cover persistence across store reload, acknowledgement, conflict retention, manual retry after backoff, and ordered replay of multiple edits.
+Run `swift test` with Swift 6. The tests cover persistence across store reload, acknowledgement, conflict retention, manual retry after backoff, and ordered replay of multiple edits.
+
+
+## Part 2 — Conflict Resolution Is a Business Problem, Not a Sync Problem
+
+This extension keeps Part 1 intact and adds a second tab, **Conflict Lab**, backed by its own persisted client and simulated server. No service credentials or real customer data are needed.
+
+Open the same Xcode project, run on an iOS 16+ simulator and select Part 2. Device A starts offline; Device B simulates independent edits to the server. To reset the scenarios, delete the simulator app and reinstall it.
+
+### Try these scenarios
+
+Start from a clean install for each independent scenario.
+
+| Scenario | Steps in Conflict Lab | Expected |
+|---|---|---|
+| Auto merge | Pump A: edit note, save locally; toggle priority remotely; return, switch Online, Sync | Both changes retained, server v3 |
+| Review later | Pump A: change note and save; change note remotely; return and sync | Needs review, both versions preserved |
+| Continue working | With Pump A in review, edit Filter B and sync | Filter B syncs independently |
+| Safety dependency | Pump A: request sign-off and save; toggle priority remotely; sync | Explicit safety review; release unavailable until resolution is acknowledged |
+| Review becomes stale | Resolve a diverging note, then change remote note again before sync | A new review, not an unconditional overwrite |
+| Restart | Kill/relaunch after a local save or after conflict detection | Pending intent or review remains stored |
+
+### Part 2 code
+
+- `Sources/OfflineFirstExample/ConflictLab.swift`: base/local/remote model, field policy, durable review queue, atomic snapshot transitions, versioned mock transport and bounded reconciliation.
+- `App/ConflictLabView.swift`: simulated Device A and Device B, per-field decisions, queue and dependent-release hint.
+- `Tests/OfflineFirstExampleTests/ConflictLabTests.swift`: eight deterministic XCTest cases.
+
+The lab assumes one writer per JSON snapshot and one unresolved operation per record. Real transport needs authentication, a typed conflict contract, server-side domain validation, permission checks, idempotency retention, and live authoritative approval. The release indicator is a UI hint, not authorization. Deletes, rejected permissions, multi-field invariants and concurrent same-record local drafts need additional production policy. The lab is user-triggered, not a background scheduler.
+
+### Verification
+
+On December 21, 2026, `swift test` passed all 12 tests (eight XCTest cases and four Swift Testing cases) with Swift 6.2.1 on Linux. The SwiftUI application still requires an Xcode simulator build and manual UI verification on macOS.

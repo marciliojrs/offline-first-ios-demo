@@ -1,4 +1,5 @@
 import Foundation
+import Combine
 
 enum DemoConnection: String, CaseIterable, Identifiable {
     case offline = "Offline", online = "Online", conflict = "Conflict"

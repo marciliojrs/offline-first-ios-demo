@@ -6,7 +6,10 @@ struct OfflineFirstDemoApp: App {
 
     var body: some Scene {
         WindowGroup {
-            ContentView(model: model)
+            TabView {
+                ContentView(model: model).tabItem { Label("Part 1", systemImage: "tray.full") }
+                ConflictLabView().tabItem { Label("Part 2", systemImage: "arrow.triangle.branch") }
+            }
         }
     }
 }
